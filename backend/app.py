@@ -65,7 +65,21 @@ def list_events():
         if status:
             query = query.eq("status", status)
         result = query.execute()
-        return jsonify({"events": result.data})
+
+        events = []
+        for event in result.data:
+            count_result = (supabase.table("registrations").select("id", count="exact")
+                            .eq("event_id", event["id"]).execute())
+            registered_count = count_result.count or 0
+            capacity = event.get("capacity")
+            events.append({
+                **event,
+                "registered_count": registered_count,
+                "available_seats": (max(0, capacity - registered_count)
+                                    if capacity is not None else None),
+            })
+
+        return jsonify({"events": events})
     except APIError as error:
         return api_error(error)
 
