@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-const API_URL = (import.meta.env.VITE_API_URL || 'https://campusconnect-uv7a.onrender.com').replace(/\\/$/, '');
+const API_URL = (import.meta.env.VITE_API_URL || 'https://campusconnect-uv7a.onrender.com').replace(/\/$/, '');
 const REFRESH_MS = 15000;
 
 async function api(path, options = {}) {
