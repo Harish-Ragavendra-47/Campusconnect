@@ -23,7 +23,7 @@ def allow_cross_origin_requests(response):
     # The API is intentionally public, as requested. Browsers may call it from
     # any origin; the caller must still supply IDs for user-scoped operations.
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     response.headers["Access-Control-Max-Age"] = "600"
     return response
@@ -46,6 +46,7 @@ def index():
         "GET /api/events",
         "GET /api/events/<id>",
         "POST /api/registrations",
+        "DELETE /api/registrations",
         "GET /api/me/registrations?user_id=<uuid>",
         "GET /api/events/<id>/registrations?organizer_id=<uuid>",
     ]})
@@ -126,6 +127,31 @@ def create_registration():
         code = str(getattr(error, "code", ""))
         if code == "23505":
             return api_error(error, 409)
+        return api_error(error)
+
+
+@app.delete("/api/registrations")
+def delete_registration():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "request body must be a JSON object"}), 400
+
+    user_id = valid_uuid(body.get("user_id"))
+    event_id = valid_uuid(body.get("event_id"))
+    if not user_id or not event_id:
+        return jsonify({"error": "user_id and event_id must be valid UUIDs"}), 400
+
+    try:
+        deleted = (supabase.table("registrations").delete()
+                   .eq("user_id", user_id).eq("event_id", event_id)
+                   .select("id").execute())
+        if not deleted.data:
+            return jsonify({"error": "registration not found"}), 404
+        return jsonify({
+            "message": "registration removed",
+            "registration_id": deleted.data[0]["id"],
+        })
+    except APIError as error:
         return api_error(error)
 
 
